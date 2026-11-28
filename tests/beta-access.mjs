@@ -41,6 +41,7 @@ try {
   await pg.exec(await readFile(new URL("../supabase/migrations/20261107222143_match_discipline_to_date.sql",import.meta.url),"utf8"));
   await pg.exec(await readFile(new URL("../supabase/migrations/20261107222806_seasonal_goal_badge.sql",import.meta.url),"utf8"));
   await pg.exec(await readFile(new URL("../supabase/migrations/20261108090923_keeper_match_sessions.sql",import.meta.url),"utf8"));
+  await pg.exec(await readFile(new URL("../supabase/migrations/20261128185000_live_keeper_shot_edit.sql",import.meta.url),"utf8"));
   await pg.exec(await readFile(new URL("../supabase/migrations/20261128131000_match_player_profiles.sql",import.meta.url),"utf8"));
   assert.equal((await pg.query("select count(*)::int n from nhf_private.badge_defs")).rows[0].n,45);
   assert.equal((await pg.query("select nhf_private.report_side_matches('KFUM','KFUM 1','KFUM 2') v")).rows[0].v,false);

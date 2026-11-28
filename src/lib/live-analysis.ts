@@ -7,6 +7,10 @@ export type Entry={kind:Kind;side:Side;player:string;keeper:string;assist:string
 export type Logged=Entry&{ms:number;seq:number;period:number};
 export type Session={version:number;status:"idle"|"running"|"paused"|"finished";elapsed:number;started:number|null;now:number;period:number;events:Logged[]};
 export type Command="read"|"start"|"pause"|"resume"|"period"|"finish"|"undo"|"event";
+export const keeperOutcomes=["save","goal","wide","block"] as const;
+export type KeeperOutcome=typeof keeperOutcomes[number];
+export type KeeperShotPatch=Pick<Entry,"keeper"|"x"|"y">&{kind:KeeperOutcome};
+export const isKeeperShot=(entry:Entry)=>entry.side==="opp"&&keeperOutcomes.some(kind=>kind===entry.kind);
 export const emptySession=():Session=>({version:0,status:"idle",elapsed:0,started:null,now:Date.now(),period:1,events:[]});
 export const elapsed=(s:Session,now:number)=>s.elapsed+(s.status==="running"&&s.started!=null?Math.max(0,now-s.started):0);
 export const clock=(ms:number)=>[Math.floor(ms/60000),Math.floor(ms/1000)%60].map(n=>String(n).padStart(2,"0")).join(":");
@@ -29,4 +33,18 @@ export async function liveMatch(mid:string,cmd:Command="read",rev=0,v?:Entry):Pr
  else if(cmd==="event"&&s.status==="running"&&v)s.events.push({...v,ms,seq:rev+1,period:s.period});
  else throw Error("Ugyldig handling");
  Object.assign(s,{version:rev+1,elapsed:ms,now,started:s.status==="running"?now:null});localStorage.setItem(key,JSON.stringify(s));return s;
+}
+
+export async function editKeeperShot(mid:string,rev:number,seq:number,patch:KeeperShotPatch):Promise<Session>{
+ if(!demo)return (await db!.rpc("beta_live_keeper_shot_edit",{mid,rev,shot_seq:seq,patch}).throwOnError()).data;
+ const session=await liveMatch(mid);
+ if(session.version!==rev)throw Error("Kampen er endret. Hent nye hendelser før du lagrer.");
+ if(!["running","paused"].includes(session.status))throw Error("Keeperrapporten er avsluttet.");
+ if(!session.events.some(event=>event.seq===seq&&isKeeperShot(event)))throw Error("Fant ikke skuddet i keeperloggen.");
+ const onTarget=patch.kind==="save"||patch.kind==="goal";
+ const changed={...session,version:session.version+1,events:session.events.map(event=>event.seq===seq?{
+  ...event,...patch,x:onTarget?patch.x:null,y:onTarget?patch.y:null,
+ }:event)};
+ localStorage.setItem("nhf-live-match:"+mid,JSON.stringify(changed));
+ return changed;
 }

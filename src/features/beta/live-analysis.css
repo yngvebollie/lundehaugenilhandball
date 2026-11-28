@@ -43,3 +43,10 @@ body:has(.keeper-fullscreen[open]){overflow:hidden}
  .keeper-fullscreen-content .live-board{gap:8px}
  .keeper-fullscreen-content .live-keeper-actions .btn{font-size:.85rem}
 }
+
+.keeper-fullscreen .fixture-recent h4,.keeper-fullscreen .fixture-recent p{margin:0}
+.keeper-fullscreen .keeper-recent-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;width:100%;text-align:left}
+.keeper-recent-row span{display:grid;gap:2px;min-width:0;overflow-wrap:anywhere}
+.keeper-recent-row time{font-variant-numeric:tabular-nums;white-space:nowrap}
+.keeper-recent-row small{color:var(--muted)}
+.keeper-shot-edit .live-goal{width:100%}
