@@ -10,13 +10,15 @@ import {SignupSuccess} from "@/features/beta/signup-success";
 import {clubLink} from "@/lib/club-url";
 import {registerPlayer,passwordLogin,contactAddress} from "@/lib/player-access";
 import {emailSignIn,validPhone,validTeamCode} from "@/lib/invite-auth";
+import {reportId} from "@/lib/keeper-report-mail";
 import {ClubRegistration} from "@/features/beta/club-registration";
 
 export default function Login(){
   const [next,setNext]=useState("");
   const [createClub,setCreateClub]=useState(false);
-  const destination=next==="ratings"?"/#ratings":next==="development"?"/utvikling":next==="bank"?"/okter?vis=bank":next==="court"?"/okter":"";
-  const onward=next?"&next="+next:"";
+  const [reportGame,setReportGame]=useState("");
+  const destination=reportGame?"/keeperrapport?game="+reportGame:next==="ratings"?"/#ratings":next==="development"?"/utvikling":next==="bank"?"/okter?vis=bank":next==="court"?"/okter":"";
+  const onward=(next?"&next="+next:"")+(reportGame?"&report_game="+reportGame:"");
   const [invite,setInvite]=useState("");
   const [email,setEmail]=useState("");
   const [full,setName]=useState(""),[given,setGiven]=useState(""),[family,setFamily]=useState("");
@@ -39,7 +41,7 @@ export default function Login(){
     setCreateClub(new URLSearchParams(location.search).get("create_club")==="1");
     setInvite(new URLSearchParams(location.search).get("invite")||"");
     setSignup(new URLSearchParams(location.search).get("new")==="1");
-    const qp=new URLSearchParams(location.search);setNext(["development","court","bank","ratings"].includes(qp.get("next")||"")?qp.get("next")!:"");const param=qp.get("role")||(qp.has("invite")?"athlete":null);const code=qp.get("team_code")?.trim().toUpperCase();if(code&&validTeamCode(code)){setTeamCode(code);setRole("athlete");setSelected(true);setJoin(true);}
+    const qp=new URLSearchParams(location.search);const report=qp.get("report_game");if(reportId(report))setReportGame(report);setNext(["development","court","bank","ratings"].includes(qp.get("next")||"")?qp.get("next")!:"");const param=qp.get("role")||(qp.has("invite")?"athlete":null);const code=qp.get("team_code")?.trim().toUpperCase();if(code&&validTeamCode(code)){setTeamCode(code);setRole("athlete");setSelected(true);setJoin(true);}
     if(param==="athlete"&&qp.get("register")==="1")setJoin(true);
     if(param==="coach"||param==="athlete"){setSelected(true);setRole(param);setAccount(param==="athlete"?"liv":"coach");}
     if(demo)setAccounts(demoAccounts());

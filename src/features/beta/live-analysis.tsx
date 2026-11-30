@@ -9,6 +9,7 @@ import {KeeperShotEditor,keeperOutcomeLabel} from "./keeper-shot-editor";
 import {createKeeper,keeperDirectory,keeperProfiles,keeperValue,linkKeeper,type KeeperProfile} from "@/lib/live-keepers";
 import {LiveKeeperPicker} from "./live-keeper-picker";
 import {LiveGoal} from "./live-goal";
+import {KeeperReportEmail} from "./keeper-report-email";
 import {LiveSummary} from "./live-summary";
 import "./live-analysis.css";
 type GameLog={match:string;events:Logged[]};
@@ -119,7 +120,7 @@ function Recorder({g,data,directory,addKeeper,connectKeeper}:{g:Fixture;data:Sna
  </dialog>
  {draft&&<KeeperShotEditor key={draft.seq} shot={draft} directory={directory} busy={busy} error={editError} onCancel={()=>setDraft(undefined)} onSave={saveShot}/>}
  <nav className="workspace-tabs" aria-label="Liveanalyse">{["Keeper","Angrep","Oversikt","Hendelser"].map(n=><button aria-pressed={tab===n} className={tab===n?"current":""} key={n} onClick={()=>{A(n);C(n==="Keeper"?"save":"goal");P("");H("");}}>{n}</button>)}</nav>
- {tab==="Oversikt"?<><h3>Keeperrapport</h3><label>Omgang<select value={filter} onChange={e=>Q(e.target.value)}><option>Alle</option>{Array.from({length:s.period},(_,i)=><option key={i}>{i+1}</option>)}</select></label><LiveSummary identifyKeeper={directory.identify} events={s.events.filter(e=>filter==="Alle"||e.period===Number(filter))}/></>:tab==="Hendelser"?<><h3>Kampforløp</h3>{!s.events.length&&<p>Ingen registrerte hendelser.</p>}<ol className="live-timeline">{[...s.events].reverse().map(e=><li key={e.seq}><time>{clock(e.ms)}</time><b>{kinds[e.kind]}</b><span>{e.side==="own"?"Eget lag":"Motstander"} · {e.period}. omg. · {[e.player,e.keeper?directory.identify(e.keeper).name:""].filter(Boolean).join(" / ")||"Lag"}{e.assist&&" · assist: "+e.assist}</span></li>)}</ol></>:<>
+ {tab==="Oversikt"?<><h3>Keeperrapport</h3>{!demo&&s.status==="finished"&&<KeeperReportEmail game={g.id}/>}<label>Omgang<select value={filter} onChange={e=>Q(e.target.value)}><option>Alle</option>{Array.from({length:s.period},(_,i)=><option key={i}>{i+1}</option>)}</select></label><LiveSummary identifyKeeper={directory.identify} events={s.events.filter(e=>filter==="Alle"||e.period===Number(filter))}/></>:tab==="Hendelser"?<><h3>Kampforløp</h3>{!s.events.length&&<p>Ingen registrerte hendelser.</p>}<ol className="live-timeline">{[...s.events].reverse().map(e=><li key={e.seq}><time>{clock(e.ms)}</time><b>{kinds[e.kind]}</b><span>{e.side==="own"?"Eget lag":"Motstander"} · {e.period}. omg. · {[e.player,e.keeper?directory.identify(e.keeper).name:""].filter(Boolean).join(" / ")||"Lag"}{e.assist&&" · assist: "+e.assist}</span></li>)}</ol></>:<>
  <datalist id="live-team-players">{[...new Set([...actors,...s.events.flatMap(e=>[e.side==="own"?e.player:""]).filter(Boolean)])].map(n=><option key={n} value={n}/>)}</datalist>
  <div className="live-layout"><section className="live-controls"><h3>{opp?"Skudd mot eget mål":"Egne avslutninger"}</h3>
  {opp&&<><button type="button" className="btn primary" onClick={()=>setFullscreen(true)}>Åpne keeperføring i fullskjerm</button>{keeperPicker}</>}
