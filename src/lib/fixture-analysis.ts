@@ -73,6 +73,7 @@ export function analyzeFixture(match:Pick<LiveMatch,"events"|"periodMinutes"|"fi
       other:openingSecond.filter(({event})=>event.side===other).length}:null,
     totals:scores.map(score=>({
       ...score,warnings:discipline(score.side,"warning"),suspensions:discipline(score.side,"suspension"),
+      technicalErrors:discipline(score.side,"technical_error"),
       redCards:discipline(score.side,"red"),
       awarded:discipline(score.side,"penalty_awarded"),
       penalties:goals.filter(({event})=>event.side===score.side&&event.type==="penalty").length,

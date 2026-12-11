@@ -123,7 +123,7 @@ export function LiveMatchLog({match, save, close, editLineup}: Props) {
         </button>)}</div>
         <button type="button" className="btn" disabled={!inPlay} onClick={() => open("goal", side, true)}>+ Mål til {match[side].name} uten valgt spiller</button>
         </section>)}
-        <div className="live-pair">{(["penalty", "suspension", "warning", "timeout"] as const).map(type =>
+        <div className="live-pair">{(["penalty", "suspension", "warning", "technical_error", "timeout"] as const).map(type =>
           <button type="button" className="btn" key={type} disabled={!inPlay || type === "timeout" && clock.status === "timeout"}
             onClick={() => open(type)}>{eventNames[type]}</button>)}</div>
         {receipt && <div className="day-strip"><span role="status">{formatMatchTime(receipt.seconds)} · {eventDescription(match, receipt)}</span>

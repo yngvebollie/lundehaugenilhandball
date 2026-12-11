@@ -116,3 +116,15 @@
 
 
 
+
+.km-season-required{display:grid;gap:6px;padding:12px 14px;border:1px solid var(--border);border-radius:8px}
+.km-season-required p{margin:0}
+.km-team-spinner{animation:km-team-spin .8s linear infinite}
+.km-team-progress{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@keyframes km-team-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.km-team-spinner{animation:none}}
+.km-season-required .season-picker{padding:0;border:0;margin:0}
+
+.km-season-required h2,.event-panel>h2{margin:0;font-size:1.05rem}
+.km-form-error{margin:0;padding:8px 10px;border-inline-start:3px solid #a51c45;background:#fff0f3;color:#77132f;overflow-wrap:anywhere}
+.event-panel input[aria-invalid=true]{border-color:#a51c45}

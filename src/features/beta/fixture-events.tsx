@@ -14,6 +14,7 @@ import {MatchEventDialog} from "./match-event-dialog";
 
 type Props={game:Fixture;data:Snapshot;onChange:()=>Promise<void>;rosterOnly?:boolean;onOpenEvents?:()=>void;onOpenRoster?:()=>void;fixturePlayers?:FixturePlayer[]};
 const quickActions = [
+ ["technical_error","Teknisk feil"],
  ["goal","Mål"],["suspension","2 min"],["warning","Gult kort"],["red","Rødt kort"],["penalty_awarded","7 m tildelt"],["penalty-goal","7 m mål"],
  ["penalty-miss","7 m bom"],["penalty-saved","7 m reddet"],
 ] as const;
@@ -142,7 +143,7 @@ export function FixtureEvents({game,data,onChange,rosterOnly,onOpenEvents,onOpen
   const profileFeedback=profileError&&<p role="alert">{profileError} <button className="btn" type="button" onClick={()=>retryProfiles(n=>n+1)}>Prøv igjen</button></p>;
   function quickEvent(number:number|undefined,player?:FixturePlayer,target:MatchSide=ownSide){
     const penalty=action.startsWith("penalty-");
-    const type=penalty?"penalty":action as "goal"|"suspension"|"warning"|"red"|"penalty_awarded";
+    const type=penalty?"penalty":action as Exclude<QuickAction,`penalty-${string}`>;
     const identity=player?(resolve(player.id)??player):undefined;
     const marker=newMatchEvent(match.clock,type);
     const outcome=penalty?action.split("-")[1] as PenaltyOutcome:undefined;
@@ -183,17 +184,21 @@ export function FixtureEvents({game,data,onChange,rosterOnly,onOpenEvents,onOpen
           <button className={"btn"+(value===action?" primary":"")} type="button" key={value} aria-pressed={value===action}
             onClick={()=>setAction(current=>current===value?"goal":value)}>{label}</button>)}</div>
         <p className="fixture-fullscreen-mode" role="status">Neste trykk registrerer <strong>{quickActions.find(([value])=>value===action)?.[1]}</strong>.</p>
+        {action==="technical_error"&&<div className="live-pair" role="group" aria-label="Laget som gjorde den tekniske feilen">
+          <button type="button" className="btn primary" onClick={()=>quickEvent(undefined,undefined,ownSide)}>{match[ownSide].name}</button>
+          <button type="button" className="btn primary" onClick={()=>quickEvent(undefined,undefined,opponentSide)}>{match[opponentSide].name}</button>
+        </div>}
         {action==="penalty-saved"&&choices.length>0&&<label>Vår keeper ved redning<select value={keeper} onChange={e=>setKeeper(e.target.value)}>
           <option value="">Ukjent keeper</option>{choices.map(player=><option key={player.id} value={player.id}>{player.name}</option>)}
         </select></label>}
       </section>
       <section className="grid fixture-quick-group" aria-label="Spillere og motstander">
-        <h4>{match[ownSide].name}</h4>
-        {choices.length?<div className="fixture-fullscreen-players">{choices.map(player=><button key={player.id} type="button" className="btn primary"
+        <h4>{action==="technical_error"?"Knytt eventuelt til en spiller på eget lag":match[ownSide].name}</h4>
+        {choices.length?<div className="fixture-fullscreen-players">{choices.map(player=><button key={player.id} type="button" className={"btn"+(action==="technical_error"?"":" primary")}
           onClick={()=>quickEvent(player.number,player,ownSide)} aria-label={player.number===undefined?player.name:"Draktnummer "+player.number+" · "+player.name}>
           {player.number!==undefined&&<strong>#{player.number}</strong>}<small>{player.name||"Ukjent spiller"}</small></button>)}</div>:
           <div className="day-strip"><p>Legg til spillere eller draktnumre for å få egne knapper.</p><button className="btn" type="button" onClick={()=>{setFullscreen(false);onOpenRoster?.();}}>Sett opp kamptroppen</button></div>}
-        <button type="button" className="btn fixture-fullscreen-opponent" onClick={()=>quickEvent(undefined,undefined,opponentSide)}>{match[opponentSide].name}</button>
+        {action!=="technical_error"&&<button type="button" className="btn fixture-fullscreen-opponent" onClick={()=>quickEvent(undefined,undefined,opponentSide)}>{match[opponentSide].name}</button>}
       </section>
     </>;
   }

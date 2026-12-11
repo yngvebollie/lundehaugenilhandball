@@ -8,7 +8,7 @@ export type MatchClock = {
   seconds: number;
   since: number | null;
 };
-export type MatchEventType = "goal" | "penalty" | "penalty_awarded" | "warning" | "red" | "suspension" | "timeout" | "clock";
+export type MatchEventType = "goal" | "penalty" | "penalty_awarded" | "technical_error" | "warning" | "red" | "suspension" | "timeout" | "clock";
 export type PenaltyOutcome = "goal" | "miss" | "saved";
 export type MatchEvent = {
   id: string;
@@ -43,6 +43,7 @@ export type LiveMatch = {
 };
 
 export const eventNames: Record<Exclude<MatchEventType, "clock">, string> = {
+  technical_error: "Teknisk feil",
   goal: "Mål", penalty: "7-meter", penalty_awarded:"7-meter tildelt", warning: "Gult kort", red:"Rødt kort", suspension: "2 min utvisning", timeout: "Timeout",
 };
 export const penaltyNames: Record<PenaltyOutcome, string> = {goal: "Mål", miss: "Bom", saved: "Redning"};

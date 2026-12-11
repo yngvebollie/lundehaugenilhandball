@@ -36,6 +36,9 @@ const events = [
 ];
 const played = events.reduce(appendMatchEvent, match);
 assert.equal(liveScore(played.events), "2–1");
+const withErrors=appendMatchEvent(appendMatchEvent(played,event("technical_error","home",7,40)),event("technical_error","away",undefined,41));
+assert.equal(liveScore(withErrors.events),"2–1");
+assert.deepEqual(matchTimeline(withErrors.events).filter(row=>row.event.type==="technical_error").map(row=>row.event.side),["home","away"]);
 assert.deepEqual(matchTimeline(played.events).map(({home, away}) => [home, away]), [
   [1, 0], [1, 0], [1, 1], [1, 1], [1, 1], [1, 1], [2, 1],
 ]);

@@ -124,7 +124,7 @@ function PeriodPanels({match,analysis}:{match:LiveMatch;analysis:Analysis}){
       </div>)}
     </div>
     <table className="table event-discipline"><thead><tr><th scope="col">Kampstatistikk</th><th scope="col">{match[own].name}</th><th scope="col">{match[other].name}</th></tr></thead>
-      <tbody>{([["7 m-mål","penalties"],["Gule kort","warnings"],["2 min","suspensions"]] as const).map(([label,key])=>
+      <tbody>{([["7 m-mål","penalties"],["Gule kort","warnings"],["2 min","suspensions"],["Tekniske feil","technicalErrors"]] as const).map(([label,key])=>
         <tr key={key}><th scope="row">{label}</th><td>{totals[0][key]}</td><td>{totals[1][key]}</td></tr>)}
         <tr><th scope="row">Lengste målrekke</th><td>{analysis.runs[own].length}</td><td>{analysis.runs[other].length}</td></tr>
         <tr><th scope="row">Lengste periode uten mål</th><td>{formatMatchTime(analysis.droughts[own].seconds)}</td><td>{formatMatchTime(analysis.droughts[other].seconds)}</td></tr>

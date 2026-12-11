@@ -3,7 +3,7 @@ import {FixtureEdit} from "./fixture-edit";
 import {TeamSeasonActions,shortSeason} from "./team-season-actions";
 import {FeatureInfo} from "./feature-info";
 import {useCallback,useEffect,useState} from "react";
-import {ArrowLeft,CalendarDays,ChevronRight,ClipboardList,ExternalLink,Minus,Plus,RefreshCw,Save,Settings,Star,Trophy} from "lucide-react";
+import {ArrowLeft,CalendarDays,ChevronRight,ClipboardList,ExternalLink,LoaderCircle,Minus,Plus,RefreshCw,Save,Settings,Star,Trophy} from "lucide-react";
 import {db,demo,today,type Snapshot} from "@/lib/beta";
 import {handballId,leagueIds} from "@/lib/handball-id";
 import {matchResult} from "@/lib/match-result";
@@ -31,6 +31,8 @@ export function Kamper({data}:{data:Snapshot}){
   const [view,setView]=useState(""),[id,setId]=useState(""),[all,setAll]=useState<Fixture[]>([]),[regs,setRegs]=useState<Registration[]>([]),[reports,setReports]=useState<Record<string,ReportStatus>>({});
   const [when,setWhen]=useState("Spilte"),[league,setLeague]=useState(""),[busy,setBusy]=useState(false),[note,setNote]=useState("");
   const [org,setOrg]=useState(""),[squadName,setSquadName]=useState(""),[cup,setCup]=useState(""),[adding,setAdding]=useState(false);
+  const [formError,setFormError]=useState<{field:"lag"|"serie";message:string}>(),[actionError,setActionError]=useState(""),[seasonError,setSeasonError]=useState("");
+  const [teamProgress,setTeamProgress]=useState("");
   const squad=data.me.squad,localTeam=data.teams.find(t=>t.id===squad)?.name,admin=data.admins.includes(data.me.id);
   const [seasons,setSeasons]=useState<SeasonSettings>({active:null,options:[]});
   const [mapping,setMapping]=useState<{squad:string;links:LinkId[]}>();
@@ -55,9 +57,9 @@ export function Kamper({data}:{data:Snapshot}){
       location.replace("/match?"+q);
     };void locate().catch(e=>{if(live)setNote(e.message);});return()=>{live=false;};
   },[id,game,seasons.active,past,squad]);
-  function choose(value:string){setProfile(value);sessionStorage.setItem("kamper-profile:"+data.me.id+":"+squad,value);setLeague("");setWhen("Spilte");setId("");setNote("");setAdding(false);const nextView=view==="add-team"?"teams":view;setView(nextView);history.replaceState(null,"","/match?"+new URLSearchParams({...nextView?{view:nextView}:{},...past?{history:String(past)}:{}}));}
-  async function run(fn:()=>Promise<void>){setNote("");setBusy(true);try{await fn();await load();}catch(e){setNote((e as Error).message);}finally{setBusy(false);}}
-  async function sync(r:Registration,prefix=""){try{setNote(prefix+r.org_id+": "+await refreshSeason(r));}catch(e){setNote(prefix+"Kamper ikke hentet: "+(e as Error).message);}}
+  function choose(value:string,keepNote=false){setProfile(value);sessionStorage.setItem("kamper-profile:"+data.me.id+":"+squad,value);setLeague("");setWhen("Spilte");setId("");if(!keepNote)setNote("");setAdding(false);const nextView=view==="add-team"?"teams":view;setView(nextView);history.replaceState(null,"","/match?"+new URLSearchParams({...nextView?{view:nextView}:{},...past?{history:String(past)}:{}}));}
+  async function run(fn:()=>Promise<void>,errorPrefix="",reportError=setActionError){setNote("");setActionError("");setSeasonError("");setBusy(true);try{await fn();await load();}catch(e){reportError(errorPrefix+errorMessage(e));}finally{setBusy(false);}}
+  async function sync(r:Registration,prefix=""){try{setNote(prefix+r.org_id+": "+await refreshSeason(r));}catch(e){if(prefix)setNote(prefix.trim());setActionError("Terminlisten ble ikke hentet. "+errorMessage(e));}}
   const scoped=all.filter(m=>active?m.registration===active.id:!m.registration);
   const label=(r:Registration)=>{const m=all.find(m=>m.registration===r.id&&m.home&&m.away);return (r.display_name|| (m?(m.away===m.opponent?m.home:m.away):null))||"Lag "+r.org_id;};
   const title=active?label(active):"Kampoversikt";
@@ -70,8 +72,11 @@ export function Kamper({data}:{data:Snapshot}){
   const registered=regs.find(r=>r.org_id===inputId);
   const aggregate=profile==="all"&&!adding&&!id;
   const logging=view==="log";
+  const addingTeam=view==="add-team"&&!past&&admin;
+  const activeSeason=seasons.options.find(option=>option.id===seasons.active);
+  const activateSeason=(sid:number,label:string)=>run(async()=>{await saveSeason(squad,sid,label);if(view!=="add-team")choose("");setNote("Aktiv sesong: "+shortSeason(label));},"Kunne ikke aktivere sesongen. ",setSeasonError);
   const matchMenu=<nav className="workspace-tabs" aria-label="Kampmeny">{[["","Kamper"],["halftime","Statistikk kamper"],["cups","Turneringer"],["stats","Spillerstatistikk"],["opponents","Motstandere"],["teams","Lagprofil"],["notes","Trenernotater"],["log","Logg kamp"]].map(([v,n])=><a className={view===v?"current":""} href={"/match?"+new URLSearchParams({...v?{view:v}:{},...past?{history:String(past)}:{},...v==="log"&&active?{reg:active.id}:{}})} key={v}>{n}</a>)}</nav>;
-  function add(){setOrg("");setCup("");setSquadName("");setNote("");setAdding(true);setView("add-team");setId("");history.replaceState(null,"","/match?view=add-team");}
+  function add(){setSeasonError("");setActionError("");setFormError(undefined);setOrg("");setCup("");setSquadName("");setNote("");setAdding(true);setView("add-team");setId("");history.replaceState(null,"","/match?view=add-team");}
   return <div className={"squad-space"+(id?" detail-mode":"")}>
     {!id&&<aside className="squad-rail"><h2>{localTeam}</h2><small>Treningsgruppe</small><FeatureInfo topic="matches"><h3>Lag</h3></FeatureInfo>
       <button type="button" className={aggregate?"current":""} aria-pressed={aggregate} onClick={()=>choose("all")}>Alle lag</button>
@@ -81,17 +86,60 @@ export function Kamper({data}:{data:Snapshot}){
     {!id&&!past&&admin&&view!=="add-team"&&<div className="squad-compact"><button type="button" className="btn" onClick={add}><Plus size={16}/>Legg til NHF-lag</button></div>}
     {!id&&!logging&&(view===""||aggregate)&&<div className="day-strip"><a className="btn primary" aria-label="Åpne Logg kamp" href={"/match?"+new URLSearchParams({view:"log",...active&&!aggregate?{reg:active.id}:{}})}><ClipboardList size={16} aria-hidden="true"/>Logg kamp</a></div>}
     {!id&&!logging&&shown.length>0&&<label className="squad-compact">Aktiv NIF-lagprofil<select value={aggregate?"all":active?.id||""} onChange={e=>choose(e.target.value)}><option value="all">Alle lag</option>{shown.map(r=><option key={r.id} value={r.id}>{label(r)} · {r.org_id}</option>)}</select></label>}
-    {!id&&!logging&&<div className="season-toolbar">
-      {past?<label>Historisk sesong<select value={past} onChange={e=>{history.replaceState(null,"","/match?"+new URLSearchParams({history:e.target.value,...view==="halftime"?{view}:{}}));setPast(Number(e.target.value));}}>{seasons.options.map(o=><option value={o.id} key={o.id}>{shortSeason(o.label)}</option>)}</select></label>:<SeasonPicker key={String(seasons.active)+squad} settings={seasons} admin={admin} busy={busy} onSave={(sid,label)=>run(async()=>{await saveSeason(squad,sid,label);choose("");setNote("Aktiv sesong: "+shortSeason(label));})}/>}
+    {!id&&!logging&&!addingTeam&&<div className="season-toolbar">
+      {past?<label>Historisk sesong<select value={past} onChange={e=>{history.replaceState(null,"","/match?"+new URLSearchParams({history:e.target.value,...view==="halftime"?{view}:{}}));setPast(Number(e.target.value));}}>{seasons.options.map(o=><option value={o.id} key={o.id}>{shortSeason(o.label)}</option>)}</select></label>:<SeasonPicker key={String(seasons.active)+squad} settings={seasons} admin={admin} busy={busy} onSave={activateSeason}/>}
       {seasons.active&&<button type="button" className="btn" aria-pressed={!!past} onClick={()=>{const n=past?0:seasons.active||0;const keep=view==="halftime";const query=new URLSearchParams({...n?{history:String(n)}:{},...keep?{view}:{}});history.replaceState(null,"","/match"+(query.size?"?"+query:""));setPast(n);if(!keep)setView("");setAdding(false);}}>{past?"Til aktive lag":"Se historikk"}</button>}</div>}
+    {seasonError&&!addingTeam&&<p role="alert" className="km-form-error">{seasonError}</p>}
+    {actionError&&!addingTeam&&<p role="alert" className="km-form-error">{actionError}</p>}
     {note&&<p role="status" className="km-status">{note}</p>}
     {id?game?<MatchDetail key={game.id} data={data} game={game} report={reports[game.id]} back={past?"/match?history="+past:"/match"} reload={load} profileOf={profileOf}/>:<p>Kampen er ikke tilgjengelig. <a href="/match">Til oversikten</a></p>:view==="halftime"?<>{matchMenu}<SeasonMatchStatistics key={past||seasons.active||0} team={squad} games={all} reports={reports} teams={regs.map(r=>({id:r.id,name:label(r)}))} history={past}/></>:logging?<>{matchMenu}<LiveMatches data={data} fixtures={all} teams={[
       ...(active?[{key:"nif:"+active.id,name:label(active)}]:[]),
       ...(localTeam?[{key:"group:"+squad,name:localTeam}]:[]),
       ...data.teams.filter(team=>team.id!==squad).map(team=>({key:"group:"+team.id,name:team.name})),
       ...shown.filter(r=>r.id!==active?.id).map(r=>({key:"nif:"+r.id,name:label(r)})),
-    ]}/></>:view==="add-team"?<>{matchMenu}{admin&&!past?<section className="event-panel grid"><h1>Legg til NHF-lag</h1><p>Koble et lag til den aktive sesongen for å hente terminliste og kampresultater.</p><ol><li>Åpne <a href="https://www.handball.no/system/kamper/" target="_blank" rel="noreferrer">Kampsøk hos NHF</a>, søk opp laget og åpne lagets terminliste. Kopier hele nettadressen eller tallet etter <code>lagid=</code>.</li><li>For å begrense importen, åpne serien eller turneringen i Kampsøk. Bruk nettadressen eller tallet etter <code>turnid=</code>. Skil flere lenker eller ID-er med komma.</li></ol><p>Velg først en aktiv sesong hvis ingen er valgt. Uten turneringsfilter henter appen terminlisten for laget.</p><form className="grid" onSubmit={e=>{e.preventDefault();if(registered){choose(registered.id);return;}void run(async()=>{const r=await register(squad,handballId(org,"lag"),seasons.active||0,leagueIds(cup),squadName);choose(r.id);await sync(r,"Laget "+(r.display_name||r.org_id)+" er lagret. ");setOrg("");setCup("");setSquadName("");});}}>
-        <label>Laglenke eller NHF-lag-ID<input required type="text" placeholder="Lag-ID eller laglenke fra handball.no" value={org} onChange={e=>setOrg(e.target.value)}/></label><label>Lagnavn i sesongen<input value={squadName} maxLength={100} placeholder="F.eks. Hundvåg J14" onChange={e=>setSquadName(e.target.value)}/></label><label>Turneringslenker eller serie-ID-er (valgfritt)<input placeholder="Serie-ID eller turneringslenke" value={cup} onChange={e=>setCup(e.target.value)}/></label>{registered?<div className="km-existing" role="status"><strong>{inputId} er allerede registrert som {label(registered)}.</strong><span>For et annet lag: lim inn det lagets NHF-lenke i «Laglenke eller NHF-lag-ID».</span><button className="btn" type="button" onClick={()=>choose(registered.id)}>Åpne {label(registered)} <ChevronRight size={16}/></button></div>:<button disabled={busy||!seasons.active||!org.trim()} className="btn primary">Koble til lag og hent kamper</button>}</form></section>:<p>Velg aktiv sesong og bruk en lagadministratorkonto for å koble til lag.</p>}</>:aggregate&&view!=="opponents"?<>{matchMenu}<LeagueOverview regs={shown} games={all} label={label}/></>:<>
+    ]}/></>:view==="add-team"?<>{matchMenu}{addingTeam?<section className="event-panel grid">
+      <h1>Legg til NHF-lag</h1>
+      <section className="km-season-required" aria-labelledby="add-team-season">
+        <h2 id="add-team-season">1. Velg sesong</h2>
+        {seasons.active?<p>Aktiv sesong for {localTeam||"treningsgruppen"} er <strong>{activeSeason?shortSeason(activeSeason.label):seasons.active}</strong>.</p>:<p>Aktiver en sesong før du kobler til laget. Laget og kampene knyttes til denne sesongen.</p>}
+        <SeasonPicker key={String(seasons.active)+squad} settings={seasons} admin={admin} busy={busy} onSave={activateSeason} inline={!seasons.active}/>
+        {seasonError&&<p role="alert" className="km-form-error">{seasonError}</p>}
+      </section>
+      <h2>2. Koble til laget</h2>
+      <p>Bruk laglenken eller lag-ID-en fra <a href="https://www.handball.no/system/kamper/" target="_blank" rel="noreferrer">Kampsøk hos NHF</a>. Legg inn en serie-ID bare hvis du vil begrense importen.</p>
+      <form className="grid" noValidate onSubmit={event=>{
+        event.preventDefault();
+        if(busy||!seasons.active)return;
+        const form=event.currentTarget;
+        setFormError(undefined);
+        setActionError("");
+        let id:number,series:number[];
+        try{if(!org.trim())throw Error("Skriv inn laglenken eller NHF-lag-ID-en.");id=handballId(org,"lag");}
+        catch(error){setFormError({field:"lag",message:errorMessage(error)});form.querySelector<HTMLInputElement>('[name="lag"]')?.focus();return;}
+        if(registered){choose(registered.id);return;}
+        try{series=leagueIds(cup);}
+        catch(error){setFormError({field:"serie",message:errorMessage(error)});form.querySelector<HTMLInputElement>('[name="serie"]')?.focus();return;}
+        const season=seasons.active;
+        setTeamProgress("Kobler til laget …");
+        void run(async()=>{
+          const registration=await register(squad,id,season,series,squadName);
+          setTeamProgress("Henter kamper fra NHF …");
+          await sync(registration,"Laget "+(registration.display_name||registration.org_id)+" er lagret. ");
+          choose(registration.id,true);
+          setOrg("");setCup("");setSquadName("");
+        },"Kunne ikke koble til laget. ").finally(()=>setTeamProgress(""));
+      }}>
+        <label>Laglenke eller NHF-lag-ID<input name="lag" required type="text" placeholder="Lenke fra handball.no eller lag-ID" value={org} aria-invalid={formError?.field==="lag"||undefined} aria-describedby={formError?.field==="lag"?"add-team-id-error":undefined} onChange={e=>{setOrg(e.target.value);if(formError?.field==="lag")setFormError(undefined);}}/></label>
+        {formError?.field==="lag"&&<p className="km-form-error" id="add-team-id-error" role="alert">{formError.message}</p>}
+        <label>Lagnavn i sesongen<input value={squadName} maxLength={100} placeholder="F.eks. Hundvåg J14" onChange={e=>setSquadName(e.target.value)}/></label>
+        <label>Turneringslenker eller serie-ID-er (valgfritt)<input name="serie" placeholder="Skill flere med komma" value={cup} aria-invalid={formError?.field==="serie"||undefined} aria-describedby={formError?.field==="serie"?"add-team-series-error":undefined} onChange={e=>{setCup(e.target.value);if(formError?.field==="serie")setFormError(undefined);}}/></label>
+        {formError?.field==="serie"&&<p className="km-form-error" id="add-team-series-error" role="alert">{formError.message}</p>}
+        {actionError&&<p className="km-form-error" role="alert">{actionError}</p>}
+        {!seasons.active&&<small id="add-team-season-help">Aktiver en sesong i steg 1 for å låse opp lagkoblingen.</small>}
+        {registered?<div className="km-existing" role="status"><strong>{inputId} er allerede registrert som {label(registered)} i denne sesongen.</strong><button className="btn" type="button" disabled={busy} onClick={()=>choose(registered.id)}>Åpne {label(registered)} <ChevronRight size={16}/></button></div>:<button disabled={busy||!seasons.active} aria-busy={!!teamProgress} aria-describedby={!seasons.active?"add-team-season-help":undefined} className="btn primary">{teamProgress&&<LoaderCircle size={16} className="km-team-spinner" aria-hidden="true"/>}{teamProgress||"Koble til lag og hent kamper"}</button>}
+        <span className="km-team-progress" role="status">{teamProgress}</span>
+      </form>
+    </section>:<p>{past?"Gå tilbake til aktiv sesong for å legge til lag.":"Du må være lagadministrator for å koble til et lag."}</p>}</>:aggregate&&view!=="opponents"?<>{matchMenu}<LeagueOverview regs={shown} games={all} label={label}/></>:<>
       <header className="squad-title"><div><h1>{title}</h1>{active&&admin&&!past&&<TeamSeasonActions key={active.id} team={active} name={title} season={shortSeason(seasons.options.find(o=>o.id===active.season)?.label||"")} updated={async ended=>{await load();if(ended)choose("all");setNote(ended?"Laget ligger nå i sesonghistorikken.":"Lagnavnet er oppdatert.");}}/>}{active&&<small className="id-tag">NIF {active.org_id}</small>}</div>
         <div className="day-strip">{active&&<a className="btn" href={"https://www.handball.no/system/kamper/lag/?lagid="+active.org_id} target="_blank" rel="noreferrer"><ExternalLink size={15}/>Terminliste hos NHF</a>}<button disabled={busy||!!past||!active?.active} className="btn primary" onClick={()=>active&&run(()=>sync(active))}><RefreshCw size={16}/>Hent kamper nå</button></div></header>
       {matchMenu}
@@ -128,16 +176,19 @@ function LeagueOverview({regs,games,label}:{regs:Registration[];games:Fixture[];
 function ReportMark({revision}:{revision:number}){
   return <span className="report-saved-mark" title={"Lagret kamprapport · revisjon "+revision}><FileCheck2 size={14} aria-hidden="true"/> Rapport lagt til</span>;
 }
-function SeasonPicker({settings,admin,busy,onSave}:{settings:SeasonSettings;admin:boolean;busy:boolean;onSave:(id:number,label:string)=>void}){
+function errorMessage(error:unknown){
+  return error&&typeof error==="object"&&"message" in error?String(error.message):"Prøv igjen.";
+}
+function SeasonPicker({settings,admin,busy,onSave,inline=false}:{settings:SeasonSettings;admin:boolean;busy:boolean;onSave:(id:number,label:string)=>void;inline?:boolean}){
   const options=settings.options.some(s=>s.id===201068)?settings.options:[{id:201068,label:"2026/27"},...settings.options];
   const [open,setOpen]=useState(!settings.active),[choice,setChoice]=useState(String(settings.active||201068)),[newId,setNewId]=useState(""),[year,setYear]=useState("");
   const value=choice==="new"?Number(newId):Number(choice),start=Number(year),validYear=/^20\d{2}$/.test(year);
   const label=choice==="new"?(validYear?year+"/"+String(start+1).slice(-2):""):options.find(s=>s.id===value)?.label||"";
   const active=options.find(s=>s.id===settings.active);
-  return <><strong>{active?"Sesong "+shortSeason(active.label):"Ingen aktiv sesong"}</strong>{admin&&<button className="btn" type="button" aria-expanded={open} onClick={()=>setOpen(!open)}>{active?"Bytt sesong":"Velg sesong"}</button>}
-    {admin&&open&&<form className="season-picker" onSubmit={e=>{e.preventDefault();onSave(value,label);}}><label>Sesong for treningsgruppen<select aria-label="Sesong" value={choice} onChange={e=>setChoice(e.target.value)}>{options.map(s=><option key={s.id} value={s.id}>{shortSeason(s.label)}</option>)}<option value="new">Ny sesong …</option></select></label>
+  return <>{!inline&&<><strong>{active?"Sesong "+shortSeason(active.label):"Ingen aktiv sesong"}</strong>{admin&&<button className="btn" type="button" aria-expanded={open} onClick={()=>setOpen(!open)}>{active?"Bytt sesong":"Velg sesong"}</button>}</>}
+    {admin&&(inline||open)&&<form className="season-picker" onSubmit={e=>{e.preventDefault();onSave(value,label);}}><label>Sesong for treningsgruppen<select aria-label="Sesong" value={choice} onChange={e=>setChoice(e.target.value)}>{options.map(s=><option key={s.id} value={s.id}>{shortSeason(s.label)}</option>)}<option value="new">Ny sesong …</option></select></label>
     {choice==="new"&&<><label>Startår<input type="number" min={2000} max={2099} required placeholder="2027" value={year} onChange={e=>setYear(e.target.value)}/></label><label>NIF sesong-ID<input required min={1} type="number" value={newId} onChange={e=>setNewId(e.target.value)}/></label></>}
-    <button className="btn" disabled={busy||!value||!label||value===settings.active||(choice==="new"&&options.some(o=>o.id===value||shortSeason(o.label)===shortSeason(label)))}>Aktiver {label?shortSeason(label):"sesong"}</button></form>}</>;
+    {choice==="new"&&value>0&&label&&options.some(o=>o.id===value||shortSeason(o.label)===shortSeason(label))&&<p role="alert" className="km-form-error">Sesongen finnes allerede. Velg den fra listen.</p>}<button className={"btn"+(inline?" primary":"")} disabled={busy||!value||!label||value===settings.active||(choice==="new"&&options.some(o=>o.id===value||shortSeason(o.label)===shortSeason(label)))}>Aktiver {label?shortSeason(label):"sesong"}</button></form>}</>;
 }
 function PlayerList({rows,form,selected,pick,day,profileOf}:{profileOf:(id:string)=>string|undefined;rows:Player[];form:Record<string,PlayerForm>;selected:string;pick:(id:string)=>void;day:string}){
   const goals=(p:Player)=>p.report_goals??p.stats?.shots_hit??null;
@@ -192,6 +243,7 @@ function MatchDetail({data,game:g,report,back,reload,profileOf}:{back:string;pro
         {!source&&<label>Spillernavn<input required maxLength={150} value={name} onChange={e=>setName(e.target.value)}/></label>}<label>Draktnummer<input maxLength={8} value={num} onChange={e=>setNum(e.target.value)}/></label><button className="btn" disabled={busy}><Plus size={16}/>Bekreft spiller</button></form>
     </div></details>
     {sel&&confirmed(sel)&&<StatEditor key={sel.player_id} p={sel} busy={busy} save={s=>mutate("stats",sel.player_id,s,"Statistikk lagret.")} erase={data.admins.includes(data.me.id)&&sel.stats?async()=>{if(window.confirm("Slette vurderingen og notatet permanent?")){await mutate("erase",sel.player_id,{},"Vurdering slettet.");pick("");}}:undefined}/>}
+
     {note&&<p role="status" className="km-status">{note}</p>}</div></div></section>;
 }
 function StatEditor({p,busy,save,erase}:{p:Player;busy:boolean;save:(s:Stats)=>Promise<boolean>;erase?:()=>Promise<void>}){
