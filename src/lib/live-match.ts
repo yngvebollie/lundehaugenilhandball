@@ -100,26 +100,33 @@ export function liveScore(events: MatchEvent[]) {
 export function matchProtocol(match: LiveMatch, side: MatchSide) {
   const events = match.events.filter(event => event.side === side);
   const roster = matchPlayers(match, side);
+  const isTeamError = (event: MatchEvent) =>
+    event.type === "technical_error" && event.number === undefined && !event.playerId && !event.playerName;
   const unlisted = new Map<number, MatchPlayer>();
   for (const event of events) {
     if (event.number === undefined || roster.some(player => player.number === event.number)) continue;
     const number = event.number;
     unlisted.set(number, {id: String(number), number, name: event.playerName || unlisted.get(number)?.name || ""});
   }
-  const unknown = events.some(event => event.type !== "timeout" && event.type !== "clock" &&
+  const unknown = events.some(event => event.type !== "timeout" && event.type !== "clock" && !isTeamError(event) &&
     event.number === undefined && !roster.some(player => player.id === event.playerId));
   const players = [...roster, ...unlisted.values()].sort((a,b)=>a.number-b.number);
   const lines = unknown ? [...players, {id:"unknown", number:undefined, name:"Ukjent spiller"}] : players;
-  return lines.map(player => {
+  const protocol = lines.map(player => {
     const rows = events.filter(event => event.number !== undefined ? event.number === player.number :
-      event.type !== "timeout" && event.type !== "clock" &&
+      event.type !== "timeout" && event.type !== "clock" && !isTeamError(event) &&
       (event.playerId === player.id || player.number === undefined && !roster.some(entry => entry.id === event.playerId)));
     const goals = rows.filter(event => event.type === "goal").length;
     const penalties = rows.filter(event => event.type === "penalty" && isMatchGoal(event)).length;
     const warnings = rows.filter(event => event.type === "warning").length;
     const suspensions = rows.filter(event => event.type === "suspension").length;
-    return {...player, goals, penalties, total: goals + penalties, warnings, suspensions};
+    const technicalErrors = rows.filter(event => event.type === "technical_error").length;
+    return {...player, goals, penalties, total: goals + penalties, warnings, suspensions, technicalErrors};
   });
+  const teamErrors = events.filter(isTeamError).length;
+  if (teamErrors) protocol.push({id:"team-errors", name:"Lag (uten spiller)", number:undefined,
+    goals:0, penalties:0, total:0, warnings:0, suspensions:0, technicalErrors:teamErrors});
+  return protocol;
 }
 
 export function matchPlayers(match: LiveMatch, side: MatchSide) {

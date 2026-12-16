@@ -39,11 +39,14 @@ assert.equal(liveScore(played.events), "2–1");
 const withErrors=appendMatchEvent(appendMatchEvent(played,event("technical_error","home",7,40)),event("technical_error","away",undefined,41));
 assert.equal(liveScore(withErrors.events),"2–1");
 assert.deepEqual(matchTimeline(withErrors.events).filter(row=>row.event.type==="technical_error").map(row=>row.event.side),["home","away"]);
+assert.equal(matchProtocol(withErrors,"home").find(row=>row.number===7).technicalErrors,1);
+assert.equal(matchProtocol(withErrors,"away").find(row=>row.id==="team-errors").technicalErrors,1);
+assert.equal(matchProtocol(withErrors,"away").reduce((sum,row)=>sum+row.technicalErrors,0),1);
 assert.deepEqual(matchTimeline(played.events).map(({home, away}) => [home, away]), [
   [1, 0], [1, 0], [1, 1], [1, 1], [1, 1], [1, 1], [2, 1],
 ]);
 assert.deepEqual(matchProtocol(played, "away")[0], {
-  id: "0", name: "", number: 0, goals: 0, penalties: 1, total: 1, warnings: 0, suspensions: 1,
+  id: "0", name: "", number: 0, goals: 0, penalties: 1, total: 1, warnings: 0, suspensions: 1, technicalErrors: 0,
 });
 assert.equal(matchProtocol(played, "home")[1].warnings, 1);
 const friendly = {...played, title:"Treningskamp", awayPlayers:[{id:"away-7",number:7,name:"Kopervik-spiller"}]};

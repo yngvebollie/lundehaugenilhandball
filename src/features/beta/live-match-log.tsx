@@ -220,15 +220,15 @@ function MatchReport({match, finalize}: {match: LiveMatch; finalize: () => void}
       const label=match.home.name+" – "+match.away.name;
       await downloadMatchPDF(label,[{label,log:match}],"Kamprapport "+match.date+" "+label);
     }}/>}
-    <div><h3>Målprotokoll</h3><p>{match.finalized ? "Ferdigstilt" : match.clock.status === "finished" ? "Til kontroll" : "Oppdateres fortløpende"}
+    <div><h3>Kampprotokoll</h3><p>{match.finalized ? "Ferdigstilt" : match.clock.status === "finished" ? "Til kontroll" : "Oppdateres fortløpende"}
       {halfEnded && " · Pause " + liveScore(match.events.filter(event => event.half === 1))}
       {match.clock.status === "finished" && " · Slutt " + liveScore(match.events)}</p></div>
     {(["home", "away"] as const).map(side => {
       const rows = matchProtocol(match, side);
-      const columns = ["goals", "penalties", "total", "warnings", "suspensions"] as const;
+      const columns = ["goals", "penalties", "total", "warnings", "suspensions", "technicalErrors"] as const;
       return <div className="live-panel grid" key={side}><h3>{match[side].name}</h3>
-        <table className="live-protocol" aria-label={"Målprotokoll for " + match[side].name}>
-          <thead><tr><th scope="col">Spiller</th>{["Mål", "7 m", "Totalt", "Gult", "2 min"].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
+        <table className="live-protocol" aria-label={"Kampprotokoll for " + match[side].name}>
+          <thead><tr><th scope="col">Spiller</th>{["Mål", "7 m", "Totalt", "Gult", "2 min", "Tekniske feil"].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
           <tbody>{rows.map(player => <tr key={player.id}><th scope="row">{player.number===undefined ? player.name : "#"+player.number+(player.name ? " · " + player.name : "")}</th>
             {columns.map(key => <td key={key}>{player[key]}</td>)}</tr>)}</tbody>
           <tfoot><tr><th scope="row">Lag totalt</th>{columns.map(key => <td key={key}>{rows.reduce((sum, player) => sum + player[key], 0)}</td>)}</tr></tfoot>

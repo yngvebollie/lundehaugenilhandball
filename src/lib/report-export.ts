@@ -23,9 +23,10 @@ function matchPages({report,revision,log,label,details=[]}:MatchPDF):PageData {
     if(rows.length){
       tables.push({title:(side==="home"?m?.home:m?.away)||side,columns:sideColumns(["Nr.","Spiller","Spilt","Mål","7 m","Tot.","Gult","2 min","Rødt"],[32,190,46,40,42,42,42,45,44]),
         rows:rows.map(p=>[p.shirt,p.name,p.played,p.goals,p.penalty,p.total,p.warning==null?null:Number(p.warning),p.suspensions,p.disqualification])});
-    }else if(log){
-      tables.push({title:"Målprotokoll · "+log[side].name,columns:sideColumns(["Nr.","Spiller","Mål","7 m","Totalt","Gult","2 min"],[40,213,52,52,56,54,46]),
-        rows:matchProtocol(log,side).map(p=>[p.number,p.name,p.goals,p.penalties,p.total,p.warnings,p.suspensions])});
+    }
+    if(log&&(!rows.length||log.events.some(event=>event.side===side&&event.type==="technical_error"))){
+      tables.push({title:"Kampprotokoll · "+log[side].name,columns:sideColumns(["Nr.","Spiller / lag","Mål","7 m","Totalt","Gult","2 min","Tekn. feil"],[36,180,44,44,48,44,48,73]),
+        rows:matchProtocol(log,side).map(p=>[p.number,p.name,p.goals,p.penalties,p.total,p.warnings,p.suspensions,p.technicalErrors])});
     }
   }
   if(log&&timeline.length)tables.push({title:"Hendelseslogg"+(log.eventOrigin==="manual"?" · Manuell logg":log.eventOrigin==="api"?" · NHF":""),
