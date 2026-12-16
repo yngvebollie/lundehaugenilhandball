@@ -41,7 +41,9 @@ try {
   await pg.exec(await readFile(new URL("../supabase/migrations/20261107222143_match_discipline_to_date.sql",import.meta.url),"utf8"));
   await pg.exec(await readFile(new URL("../supabase/migrations/20261107222806_seasonal_goal_badge.sql",import.meta.url),"utf8"));
   await pg.exec(await readFile(new URL("../supabase/migrations/20261108090923_keeper_match_sessions.sql",import.meta.url),"utf8"));
+  await pg.exec(await readFile(new URL("../supabase/migrations/20261216193000_live_technical_errors.sql",import.meta.url),"utf8"));
   await pg.exec(await readFile(new URL("../supabase/migrations/20261128185000_live_keeper_shot_edit.sql",import.meta.url),"utf8"));
+  await pg.exec(await readFile(new URL("../supabase/migrations/20261128120000_live_keeper_profiles.sql",import.meta.url),"utf8"));
   await pg.exec(await readFile(new URL("../supabase/migrations/20261128131000_match_player_profiles.sql",import.meta.url),"utf8"));
   assert.equal((await pg.query("select count(*)::int n from nhf_private.badge_defs")).rows[0].n,45);
   assert.equal((await pg.query("select nhf_private.report_side_matches('KFUM','KFUM 1','KFUM 2') v")).rows[0].v,false);
@@ -72,6 +74,19 @@ try {
       await denied(()=>insert(10,"Uautorisert Spiller"));
     }
   } finally {await pg.exec("rollback");}
+  await login(1);
+  const profiles="public.beta_live_keeper_profiles";
+  const keeper=(await pg.query(`insert into ${profiles}(team,name) values ($1,'Testkeeper') returning id`,[uuid(10)])).rows[0].id;
+  const linkProfile=athlete=>pg.query(`update ${profiles} set athlete=$1 where id=$2 returning athlete`,[uuid(athlete),keeper]);
+  await assert.rejects(linkProfile(5));
+  await assert.rejects(linkProfile(1));
+  assert.equal((await linkProfile(2)).rows[0].athlete,uuid(2));
+  assert.equal((await linkProfile(3)).rows.length,0);
+  for(const actor of [2,4]){
+    await login(actor);
+    assert.equal((await pg.query(`select id from ${profiles} where id=$1`,[keeper])).rows.length,0);
+    await assert.rejects(pg.query(`insert into ${profiles}(team,name) values ($1,'Avvist keeper')`,[uuid(10)]));
+  }
   const challenge=async(action,c=null,v={})=>(await pg.query("select beta_challenge($1,$2,$3,$4) r",[action,uuid(10),c,v])).rows[0].r;
   const days=(await pg.query("select ((now() at time zone 'Europe/Oslo')::date)::text starts,((now() at time zone 'Europe/Oslo')::date+13)::text ends")).rows[0];
   await login(1);const push=await challenge("create",null,{...days,title:"Pushups",unit:"reps",anonymous:true});

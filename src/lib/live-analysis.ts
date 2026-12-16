@@ -1,5 +1,5 @@
 import {db,demo} from "./beta";
-export const kinds={goal:"Mål",save:"Redning",wide:"Utenfor",block:"Blokkert",turnover:"Balltap",steal:"Ballvinning",warning:"Gult kort",two:"2 minutter",red:"Rødt kort"};
+export const kinds={goal:"Mål",save:"Redning",wide:"Utenfor",block:"Blokkert",turnover:"Balltap",technical_error:"Teknisk feil",steal:"Ballvinning",warning:"Gult kort",two:"2 minutter",red:"Rødt kort"};
 export type Kind=keyof typeof kinds;
 export type Side="own"|"opp";
 export const phases=["Etablert","Kontring","Retur","Overtall","Undertall","7 m"], origins=["Ukjent","Venstre kant","6 m","9 m","Høyre kant","7 m","Gjennombrudd"];
@@ -17,7 +17,7 @@ export const clock=(ms:number)=>[Math.floor(ms/60000),Math.floor(ms/1000)%60].ma
 export const pct=(hits:number,attempts:number)=>attempts?Math.round(100*hits/attempts)+" %":"–";
 export function totals(rows:Logged[]){
  const count=(k:Kind)=>rows.filter(e=>e.kind===k).length,goal=count("goal"),save=count("save"),attempts=goal+save+count("wide")+count("block");
- return {goal,save,attempts,on:goal+save,eff:pct(goal,attempts),rate:pct(save,goal+save),lost:count("turnover"),steals:count("steal"),two:count("two")};
+ return {goal,save,attempts,on:goal+save,eff:pct(goal,attempts),rate:pct(save,goal+save),lost:count("turnover"),technicalErrors:count("technical_error"),steals:count("steal"),two:count("two")};
 }
 export async function liveMatch(mid:string,cmd:Command="read",rev=0,v?:Entry):Promise<Session>{
  if(!demo)return (await db!.rpc("beta_live_match",{mid,cmd,rev,v:v||{}}).throwOnError()).data;

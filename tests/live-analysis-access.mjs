@@ -7,6 +7,21 @@ export async function checkLive(pg,login,team,reg,mid){
  const event={kind:"save",side:"opp",keeper:"Testkeeper",x:0,y:100,phase:"7 m",origin:"7 m"};
  await assert.rejects(rpc("event",1,{...event,x:101}));await assert.rejects(rpc("event",1,{...event,keeper:""}));
  const log=await rpc("event",1,event);assert.equal(log.events[0].x,0);assert.equal(log.events[0].y,100);
+ await pg.exec("begin");
+ try {
+  const technical={kind:"technical_error",side:"own",phase:"Etablert",origin:"Ukjent",player:"",keeper:""};
+  const own=await rpc("event",2,technical);
+  assert.equal(own.events.at(-1).player,"");
+  const assigned=await rpc("event",3,{...technical,player:"Spiller A"});
+  assert.equal(assigned.events.at(-1).player,"Spiller A");
+  const opponent=await rpc("event",4,{...technical,side:"opp",player:"Spiller A",keeper:"Testkeeper"});
+  assert.deepEqual(opponent.events.slice(1).map(({side,kind,player,keeper,x,y})=>({side,kind,player,keeper,x,y})),[
+   {side:"own",kind:"technical_error",player:"",keeper:"",x:null,y:null},
+   {side:"own",kind:"technical_error",player:"Spiller A",keeper:"",x:null,y:null},
+   {side:"opp",kind:"technical_error",player:"",keeper:"",x:null,y:null},
+  ]);
+  assert.equal((await rpc("read")).events.length,4);
+ } finally {await pg.exec("rollback");}
  const edit=(rev,seq,patch)=>pg.query("select beta_live_keeper_shot_edit($1,$2,$3,$4) s",[mid,rev,seq,patch]).then(x=>x.rows[0].s);
  await pg.exec("begin");
  try {

@@ -50,6 +50,7 @@ function Recorder({g,data,directory,addKeeper,connectKeeper}:{g:Fixture;data:Sna
  const [fullscreen,setFullscreen]=useState(false);
  const [draft,setDraft]=useState<Logged>();
  const [editError,setEditError]=useState("");
+ const [technicalPlayer,setTechnicalPlayer]=useState("");
  const keeperScreen=useRef<HTMLDialogElement>(null);
  useEffect(()=>{const dialog=keeperScreen.current;if(fullscreen&&dialog&&!dialog.open)dialog.showModal();if(!fullscreen&&dialog?.open)dialog.close();},[fullscreen]);
  const offset=useRef(0),lock=useRef(false),initialized=useRef(false);
@@ -58,7 +59,7 @@ function Recorder({g,data,directory,addKeeper,connectKeeper}:{g:Fixture;data:Sna
  useEffect(()=>{let live=true;const update=()=>liveMatch(g.id).then(n=>{if(live)accept(n)}).catch(e=>{if(live)N(e.message)});void update();const timer=setInterval(update,7000),ticker=setInterval(()=>T(Date.now()),300);window.addEventListener("focus",update);return()=>{live=false;clearInterval(timer);clearInterval(ticker);window.removeEventListener("focus",update);};},[g.id,accept]);
  async function send(cmd:Command,v?:Entry){
   if(!s||lock.current)return;lock.current=true;B(true);N("");
-  try{const n=await liveMatch(g.id,cmd,s.version,v);accept(n);V(false);if(cmd==="event")N(kinds[v!.kind]+" registrert · "+clock(n.events.at(-1)!.ms));if(cmd==="undo")N("Siste hendelse angret.");if(cmd==="finish"){setFullscreen(false);A("Oversikt");Q("Alle");N("Ferdig logget. Keeperrapporten er lagret.");}}
+  try{const n=await liveMatch(g.id,cmd,s.version,v);accept(n);V(false);if(cmd==="event")N(kinds[v!.kind]+" registrert · "+clock(n.events.at(-1)!.ms));if(v?.kind==="technical_error"&&v.side==="own")setTechnicalPlayer("");if(cmd==="undo")N("Siste hendelse angret.");if(cmd==="finish"){setFullscreen(false);A("Oversikt");Q("Alle");N("Ferdig logget. Keeperrapporten er lagret.");}}
   catch(e){N((e as Error).message||"Kunne ikke lagre. Sjekk forbindelsen.");await read().catch(()=>{});}finally{lock.current=false;B(false);}
  }
  async function saveShot(patch:KeeperShotPatch){
@@ -81,6 +82,20 @@ function Recorder({g,data,directory,addKeeper,connectKeeper}:{g:Fixture;data:Sna
   void send("event",{kind,side,player:opp?"":player.trim(),keeper:opp?keeper.trim():"",assist:!opp&&kind==="goal"?assist.trim():null,origin,phase,x,y});
  }
  const actors=data.roster.filter(m=>m.role==="athlete").map(m=>m.name);
+ const technicalErrors=<fieldset className="live-technical-errors" disabled={!on||busy}>
+  <legend>Teknisk feil</legend>
+  <label>Spiller på eget lag (valgfritt)
+   <select value={technicalPlayer} onChange={e=>setTechnicalPlayer(e.target.value)}>
+    <option value="">Registrer på laget</option>
+    {[...new Set(actors)].sort((a,b)=>a.localeCompare(b,"nb")).map(name=><option key={name}>{name}</option>)}
+   </select>
+  </label>
+  <div className="day-strip">
+   {(["own","opp"] as const).map(target=><button type="button" className="btn" key={target} onClick={()=>void send("event",{
+    kind:"technical_error",side:target,player:target==="own"?technicalPlayer:"",keeper:"",assist:null,origin:"Ukjent",phase,x:null,y:null,
+   })}>{target==="own"?"Teknisk feil · Eget lag":"Teknisk feil · Motstander"}</button>)}
+  </div>
+ </fieldset>;
  const keeperPicker=<LiveKeeperPicker value={keeper} directory={directory} disabled={busy} onChange={K} onCreate={addKeeper} onLink={connectKeeper}/>;
  const shotContext=<>
   <label>Skuddposisjon<select value={origin} onChange={e=>O(e.target.value)}>{origins.map(o=><option key={o}>{o}</option>)}</select></label>
@@ -108,6 +123,7 @@ function Recorder({g,data,directory,addKeeper,connectKeeper}:{g:Fixture;data:Sna
    {finishConfirmation}
    {keeperPicker}
    {shotBoard}
+   {technicalErrors}
    <section className="fixture-recent" aria-labelledby="keeper-recent-title"><h4 id="keeper-recent-title">Siste skudd</h4>
     {recentShots.length?<ol>{recentShots.map(shot=><li key={shot.seq}><button type="button" className="btn keeper-recent-row" disabled={s.status==="finished"} aria-disabled={busy||undefined} onClick={()=>{if(lock.current)return;setEditError("");setDraft(shot);}}>
      <time>{shot.period}. · {clock(shot.ms)}</time><span><strong>{keeperOutcomeLabel(shot.kind)}</strong><small>{directory.identify(shot.keeper).name||"Ukjent keeper"}</small></span><Pencil size={15} aria-hidden="true"/>
@@ -128,6 +144,7 @@ function Recorder({g,data,directory,addKeeper,connectKeeper}:{g:Fixture;data:Sna
  {shotContext}
  {!opp&&choice==="goal"&&<label>Assist (valgfritt)<input list="live-team-players" maxLength={100} value={assist} onChange={e=>H(e.target.value)}/></label>}</section>
  {shotBoard}</div>
+ {technicalErrors}
  <details><summary>Andre hendelser · {opp?"motstander":"eget lag"}</summary><div className="day-strip">{(["turnover","steal","warning","two","red"] as const).map(k=><button className="btn" disabled={!on||busy} key={k} onClick={()=>event(k)}>{kinds[k]}</button>)}</div></details></>}
  {undo}
  <p role="status" className="live-note">{note}</p></>;
