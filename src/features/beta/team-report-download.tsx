@@ -4,7 +4,7 @@ import {ReportDownload} from "./report-download";
 export function TeamReportDownload({name,season,team,user,matches,reports}:{name:string;season:string;team:string;user:string;matches:Fixture[];reports:Record<string,ReportStatus>}){
   const played=matches.filter(game=>game.completed);
   if(!played.length)return null;
-  return <ReportDownload label="Last ned lagets kamprapporter (PDF)" create={async()=>{
+  return <ReportDownload label="Last ned alle kamprapporter (PDF)" create={async()=>{
     const [{readReportLogs,readSavedReport,reportPDFItem},{downloadMatchPDF}]=await Promise.all([
       import("@/lib/match-report-data"),import("@/lib/report-export"),
     ]);
