@@ -51,6 +51,44 @@ try {
   await pg.query("insert into auth.users values ($1,'apply@test.local',now()),($2,'code@test.local',now())",[uuid(7),uuid(8)]);
   await pg.exec("set role authenticated");
   const login=id=>pg.query("select set_config('test.uid',$1,false)",[uuid(id)]);
+  await pg.exec("reset role");
+  await pg.exec(await readFile(new URL("../supabase/migrations/20261220190000_player_team_transfers.sql",import.meta.url),"utf8"));
+  await pg.exec("begin");
+  try {
+    const old=uuid(10), next=uuid(20), player=uuid(2);
+    await pg.query("insert into nhf_private.join_codes(team,code,expires) values($1,'ABC234',now()+interval '1 day')",[next]);
+    const link=(await pg.query("insert into nhf_private.application_links(team,role,expires) values($1,'athlete',now()+interval '1 day') returning token",[next])).rows[0].token;
+    await pg.query("insert into beta_assignments(id,squad,athlete,title,day,exercises) values($1,$2,$3,'Historikk',current_date,array['Squat'])",[uuid(996),old,player]);
+    await pg.query("insert into beta_focus_members(squad,athlete,focus) values($1,$2,'feet')",[old,player]);
+    await pg.exec("set role authenticated");
+    const transfer=(action,credential=null,team=null,id=null)=>pg.query("select beta_player_transfer($1,$2,$3,$4) value",[action,credential,team,id]).then(r=>r.rows[0].value);
+    await login(2);
+    for(const credential of ['abc234',link]) {
+      assert.equal((await transfer("preview",credential)).id,next);
+      await transfer("submit",credential,next);
+      const pending=(await transfer("mine")).find(row=>row.status==="pending");
+      assert.ok(pending);
+      assert.equal((await pg.query("select squad from beta_members where id=$1",[player])).rows[0].squad,old);
+      if(credential===link){
+        await login(1);
+        await pg.exec("savepoint blocked_transfer");
+        try { await assert.rejects(transfer("approve",null,next,pending.id),/Lagadministrator/); }
+        finally { await pg.exec("rollback to savepoint blocked_transfer"); }
+        await login(4);
+        assert.equal((await transfer("inbox",null,next)).find(row=>row.status==="pending").id,pending.id);
+        await transfer("approve",null,next,pending.id);
+      }else await transfer("withdraw",null,null,pending.id);
+    }
+    await login(2);
+    assert.equal((await pg.query("select squad from beta_members where id=$1",[player])).rows[0].squad,next);
+    assert.equal((await pg.query("select id from beta_assignments where id=$1",[uuid(996)])).rows.length,0);
+    assert.equal((await transfer("mine")).filter(row=>row.status==="approved").length,1);
+    await login(4);
+    assert.equal((await pg.query("select id from beta_assignments where id=$1",[uuid(996)])).rows.length,0);
+    await login(1);
+    assert.equal((await pg.query("select squad from beta_assignments where id=$1",[uuid(996)])).rows[0].squad,old);
+    assert.equal((await pg.query("select squad from beta_focus_members where athlete=$1",[player])).rows[0].squad,old);
+  } finally { await pg.exec("rollback;set role authenticated"); }
   await pg.exec("begin");
   try {
     const denied=async(action)=>{

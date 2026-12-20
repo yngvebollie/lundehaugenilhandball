@@ -10,6 +10,7 @@ import {clubLink} from "@/lib/club-url";
 import {useEffect} from "react";
 import "./squad-stats.css";
 import {TeamEntry} from "./team-entry";
+import {PlayerTransfer} from "./player-transfer";
 import {ShareLink,TeamStaff} from "./team-staff";
 import {InvitationDeliveries} from "./invitation-deliveries";
 import {GuardianManagement} from './guardian-management';
@@ -55,7 +56,7 @@ export function TeamTools({data,busy,run}:{data:Snapshot;busy:boolean;run:Run}){
     <form className="grid" onSubmit={invite}><label>E-postadresser<textarea rows={3} required value={email} maxLength={26000} placeholder="Én eller flere adresser, skilt med komma eller linjeskift" onChange={e=>setEmail(e.target.value)}/></label>{!demo&&<button className="btn primary" disabled={busy}>Send invitasjoner</button>}<button className="btn" value="manual" disabled={busy}>{demo?"Opprett invitasjonslenker":"Opprett kun lenker"}</button></form>
     {links.length>0&&<><div className="invite-results grid">{links.map(item=><div key={item.email}><label>Invitasjon · {item.email}<input value={item.url} readOnly onFocus={e=>e.target.select()}/></label><a href={"mailto:"+encodeURIComponent(item.email)+"?subject="+encodeURIComponent("Invitasjon til "+teamName)+"&body="+encodeURIComponent("Hei! Du er invitert til "+teamName+". Åpne din personlige invitasjon innen sju dager:\n\n"+item.url)}>Åpne i eget e-postprogram</a></div>)}</div><small>Personlige lenker er gyldige i sju dager. Del hver lenke kun med mottakeren.</small><button className="btn" onClick={async()=>{try{await navigator.clipboard.writeText(links.map(l=>l.email+" "+l.url).join("\n"));setCopied(true);}catch{setCopied(false);}}}>{copied?"Kopiert":"Kopier mottakerlenkene"}</button></>}
     <InvitationDeliveries key={data.me.squad} team={data.me.squad} revision={deliveryRevision}/>
-    </>}</>}{tab==="Søknader"&&<TeamEntry data={data} run={run} busy={busy}/>}
+    </>}</>}{tab==="Søknader"&&<><TeamEntry data={data} run={run} busy={busy}/>{data.admins.includes(data.me.id)&&<PlayerTransfer key={data.me.squad} team={data.me.squad}/>}</>}
     {status&&<p role="status">{status}</p>}</section>;
 }
 function InviteCode({team,role,busy,run}:{team:string;role:Member["role"];busy:boolean;run:Run}){
