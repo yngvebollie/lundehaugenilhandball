@@ -111,8 +111,8 @@ const topics = {
   ],
   "report": [
     "Kamprapport",
-    "Lim inn rapportteksten eller les inn en PDF. Sjekk kamp-ID, deltakelse og mål på begge lag før import.",
-    "Forhåndsvisningen lagrer ingenting. Den lagrede rapporten gir spillerlinjer til statistikken og kan redigeres."
+    "Velg «Åpne NHF-rapport» for kampen. Kopier rapportteksten med spillerlinjene og tabellkolonnene. Gå tilbake hit, lim inn teksten og trykk «Les inn tekst». Hvis du har rapporten som PDF, velger du «PDF» og laster opp filen.",
+    "Kontroller ResPIN, deltakelse og mål for begge lag i forhåndsvisningen. Trykk «Sendt inn kamprapport» for å lagre rapporten og oppdatere spillerstatistikken. Du kan redigere rapporten etterpå."
   ],
   "stats": [
     "Spillerstatistikk",

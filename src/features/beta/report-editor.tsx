@@ -82,7 +82,7 @@ export function ReportEditor({game:g,data,onSaved}:{game:Fixture;data:Snapshot;o
       {numbers.map(k=><label key={k}>{props[k]}<input type="number" readOnly={!editing} min={0} max={999} value={player[k]??""} onChange={e=>change(index,scoringEdit(player,k,e.target.value===""?null:Number(e.target.value)))}/></label>)}</aside>}
     </div><div className="report-totals">{(["A","B"] as const).map(s=><span key={s}>Lag {s}: <strong>{report.players.filter(p=>p.side===s).reduce((n,p)=>n+(p.total??0),0)} mål</strong></span>)}</div>
     {editing&&<>{[...report.issues,...issues].map((msg,i)=><small key={i}>{msg}</small>)}<div className="day-strip">
-      <button disabled={!ready||busy||!!issues.length||orig?.match.nif_id!==g.nif_id} className="btn primary" onClick={()=>act(save)}><Save size={16}/>{saved?"Lagre rapportendringer":"Importer rapport"}</button>
+      <button disabled={!ready||busy||!!issues.length||orig?.match.nif_id!==g.nif_id} className="btn primary" onClick={()=>act(save)}><Save size={16}/>{saved?"Lagre rapportendringer":"Sendt inn kamprapport"}</button>
       <button className="btn" onClick={()=>{setDraft({...report,players:[...report.players,{side,shirt:"",name:"",played:null,goals:0,penalty:0,total:0,warning:null,suspensions:0,disqualification:null}]});}}>Legg til rad</button>
       <button className="btn" onClick={()=>setEditing(false)}>Avbryt</button></div>{note&&<p role="alert">{note}</p>}</>}</>}
     <details className="library-tools" key={saved?"replace":"initial"} open={!saved||undefined}><summary>{saved?"Importer ny kamprapport":"Importer kamprapport"}</summary><div className="grid">
