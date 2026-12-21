@@ -22,6 +22,7 @@ export function PlayerTransfer({team}:{team?:string}) {
   const [busy,setBusy]=useState(false);
   const [loaded,setLoaded]=useState(false);
   const [notice,setNotice]=useState("");
+  const [confirming,setConfirming]=useState<string>();
   const load=useCallback(async()=>{
     if (!db) return;
     const result=await db.rpc("beta_player_transfer",{action:team?"inbox":"mine",team}).throwOnError();
@@ -41,9 +42,9 @@ export function PlayerTransfer({team}:{team?:string}) {
   const client=db;
   const pending=requests.some(request=>request.status==="pending");
   async function decide(request:Request,action:"approve"|"decline"|"withdraw") {
-    if (action==="approve"&&!window.confirm(`Flytte ${request.player} fra ${request.source} til ${request.target}?`)) return;
     await run(async()=>{
       await client.rpc("beta_player_transfer",{action,team,request_id:request.id}).throwOnError();
+      setConfirming(undefined);
       setNotice(statuses[action==="approve"?"approved":action==="decline"?"declined":"withdrawn"]);
       await load();
     });
@@ -74,8 +75,18 @@ export function PlayerTransfer({team}:{team?:string}) {
       <strong>{team?request.player:request.target}</strong>
       <span>{request.source} → {request.target} · {statuses[request.status]}</span>
       {request.status==="pending"&&<div className="day-strip">{team?<>
-        <button className="btn primary" disabled={busy} onClick={()=>void decide(request,"approve")}>Godkjenn klubbbytte</button>
-        <button className="btn" disabled={busy} onClick={()=>void decide(request,"decline")}>Avslå</button>
+        {confirming===request.id?<div className="grid" role="group" aria-label="Bekreft klubbbytte">
+          <p>Flytte {request.player} fra {request.source} til {request.target}?</p>
+          <div className="day-strip">
+            <button type="button" className="btn primary" disabled={busy} onClick={()=>void decide(request,"approve")}>
+              {busy?"Godkjenner …":"Bekreft klubbbytte"}
+            </button>
+            <button type="button" className="btn" disabled={busy} onClick={()=>setConfirming(undefined)}>Avbryt</button>
+          </div>
+        </div>:<>
+          <button type="button" className="btn primary" disabled={busy||!!confirming} onClick={()=>setConfirming(request.id)}>Godkjenn klubbbytte</button>
+          <button type="button" className="btn" disabled={busy||!!confirming} onClick={()=>void decide(request,"decline")}>Avslå</button>
+        </>}
       </>:<button className="btn" disabled={busy} onClick={()=>void decide(request,"withdraw")}>Trekk søknaden</button>}</div>}
     </div>)}
     {notice&&<p role="status">{notice}</p>}
